@@ -152,6 +152,16 @@ dmypy.json
 # Cython debug symbols
 cython_debug/
 
+# Project data and artifacts
+data/
+*.duckdb
+*.duckdb.wal
+calibration/raw/
+
+# Sealed ground truth: unsealed only in the dedicated commit (see docs/SEALED.md)
+ground_truth/*
+!ground_truth/README.md
+
 # PyCharm
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
 #  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
