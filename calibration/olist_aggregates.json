@@ -1,0 +1,78 @@
+{
+  "source": "Olist Brazilian E-Commerce Public Dataset (Kaggle / olist/work-at-olist-data)",
+  "files": {
+    "orders": "olist_orders_dataset.csv",
+    "payments": "olist_order_payments_dataset.csv"
+  },
+  "orders": {
+    "n_orders": 99441,
+    "n_payment_rows": 103886,
+    "n_orders_with_payment": 99440,
+    "status_counts": {
+      "delivered": 96478,
+      "shipped": 1107,
+      "canceled": 625,
+      "unavailable": 609,
+      "invoiced": 314,
+      "processing": 301,
+      "created": 5,
+      "approved": 2
+    },
+    "cancelled_share": 0.006285133898492574
+  },
+  "order_value_brl": {
+    "n": 99437,
+    "min": 9.59,
+    "max": 13664.08,
+    "mean": 160.99512374669388,
+    "median": 105.29,
+    "q10": 39.6,
+    "q25": 62.01,
+    "q50": 105.29,
+    "q75": 176.97,
+    "q90": 308.25200000000024,
+    "q95": 453.0099999999996,
+    "q99": 1075.7975999999999,
+    "log_mean": 4.6940094670770085,
+    "log_sd": 0.8107299422112
+  },
+  "installments": {
+    "orders_with_gt1_share": 0.5146118262268705,
+    "orders_with_gt1_count": 51173,
+    "credit_card_orders_with_gt1_share": 0.6688582445591792,
+    "median_among_gt1": 4.0,
+    "max": 24,
+    "distribution_among_gt1": {
+      "2": 12363,
+      "3": 10429,
+      "4": 7070,
+      "5": 5227,
+      "6": 3908,
+      "7": 1622,
+      "8": 4251,
+      "9": 644,
+      "10": 5318,
+      "11": 23,
+      "12": 133,
+      "13": 16,
+      "14": 15,
+      "15": 74,
+      "16": 5,
+      "17": 8,
+      "18": 27,
+      "20": 17,
+      "21": 3,
+      "22": 1,
+      "23": 1,
+      "24": 18
+    }
+  },
+  "payment_types_rows": {
+    "credit_card": 76795,
+    "boleto": 19784,
+    "voucher": 5775,
+    "debit_card": 1529,
+    "not_defined": 3
+  },
+  "cancellation_note": "Order status 'canceled' is ~0.6% and there are no return events; the 5% cancellation assumption is not calibrated from Olist."
+}

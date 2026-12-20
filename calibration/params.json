@@ -1,0 +1,44 @@
+{
+  "source": "calibration/olist_aggregates.json",
+  "calibrated_from_olist": {
+    "cart_sigma": 0.81,
+    "installment_takeup_eligible_treated": 0.515
+  },
+  "not_calibrated": {
+    "cancellation": {
+      "cancel_prob_control": 0.05,
+      "cancel_uplift_eligible_treated": 0.015,
+      "reason": "Olist canceled share is ~0.6%, there are no returns; 5% is an industry assumption."
+    },
+    "absolute_currency": {
+      "cart_median_rub": 2700.0,
+      "eligible_threshold_rub": 3000.0,
+      "reason": "Olist is in BRL; only the shape of the distribution is transferred, absolute sums are conventionally mapped to RUB."
+    },
+    "other_design_parameters": {
+      "installment_plan_payments": 4,
+      "rel_uplift_eligible": 0.12,
+      "rel_uplift_amount": 0.06,
+      "week1_novelty_multiplier": 1.4,
+      "week2_novelty_multiplier": 0.9,
+      "ios_share": 0.3,
+      "android_share": 0.45,
+      "ios_treat_prob": 0.54,
+      "bot_user_share": 0.01,
+      "duplicate_success_share": 0.008,
+      "base_eligible_payment_rate_24h": 0.4,
+      "base_other_payment_rate_24h": 0.25,
+      "attempt_prob": 0.8
+    }
+  },
+  "olist_reference": {
+    "log_sd_order_total": 0.8107299422112,
+    "installment_gt1_share_all_orders": 0.5146118262268705,
+    "installment_gt1_share_credit_card": 0.6688582445591792,
+    "median_order_value_brl": 105.29
+  },
+  "mapping_notes": {
+    "cart_sigma": "Order-total log-sd from Olist (0.81) is used as the lognormal sigma of checkout cart value; median is fixed at 2 700 RUB by design.",
+    "installment_takeup_eligible_treated": "Olist share of orders with >1 installment (51.5%) is used as take-up among eligible treated paid orders; the product itself is fixed at 4 payments."
+  }
+}

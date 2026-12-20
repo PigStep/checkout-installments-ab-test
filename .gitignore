@@ -154,6 +154,7 @@ cython_debug/
 
 # Project data and artifacts
 data/
+data_test/
 *.duckdb
 *.duckdb.wal
 calibration/raw/
