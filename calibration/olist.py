@@ -33,7 +33,6 @@ ORDERS_FILE = "olist_orders_dataset.csv"
 # Product conditions and assumptions not estimated from Olist.
 DESIGN_ASSUMPTIONS = {
     "cart_median_rub": 2700.0,
-    "eligible_threshold_rub": 3000.0,
     "installment_plan_payments": 4,
     "cancel_prob_control": 0.05,
 }
@@ -137,8 +136,7 @@ def build_params(aggregates: dict) -> dict:
             },
             "absolute_currency": {
                 "cart_median_rub": DESIGN_ASSUMPTIONS["cart_median_rub"],
-                "eligible_threshold_rub": DESIGN_ASSUMPTIONS["eligible_threshold_rub"],
-                "reason": "Olist is in BRL; only the shape of the distribution is transferred, absolute sums are conventionally mapped to RUB.",
+                "reason": "Olist is in BRL; only the shape of the distribution is transferred, absolute sums are conventionally mapped to RUB. The installment threshold is chosen by the analyst in experiment.json.",
             },
             "product_parameters": {
                 "installment_plan_payments": DESIGN_ASSUMPTIONS["installment_plan_payments"],

@@ -17,7 +17,6 @@ def test_generator_uses_calibrated_values():
     assert params.cart_sigma == calibrated["cart_sigma"]
     assert params.installment_takeup_eligible_treated == calibrated["installment_takeup_eligible_treated"]
     assert params.cart_median == stored["not_calibrated"]["absolute_currency"]["cart_median_rub"]
-    assert params.eligible_threshold == stored["not_calibrated"]["absolute_currency"]["eligible_threshold_rub"]
     assert params.cancel_prob == stored["not_calibrated"]["cancellation_baseline"]["cancel_prob_control"]
     assert abs(stored["olist_reference"]["log_sd_order_total"] - 0.8107299422112) < 1e-9
 

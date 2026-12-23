@@ -10,8 +10,7 @@
 
 ### Что дано
 
-- **Задача и продуктовая рамка:** оплата частями в чекауте, 4 платежа без процентов, заказы от 3 000 ₽, валюта — рубли.
-- **MDE:** +1,5 п.п. по основной метрике (абсолютный прирост).
+- **Задача и продуктовая рамка:** оплата частями в чекауте, 4 платежа без процентов, валюта — рубли. Порог по сумме заказа и MDE аналитик выбирает сам по историческому срезу.
 - **Исторический срез:** `make history` складывает 30 дней до старта в `data/history/raw`:
   - `events.parquet` — лог событий чекаута (`checkout_open`, `payment_attempt`, `payment_success`, `order_cancel`);
   - `users.parquet` — `user_id`, `platform`;
@@ -23,7 +22,7 @@
 
 1. Смотрит исторический срез, оценивает базовые ставки и воронку.
 2. Заполняет [`docs/design.md`](design.md): гипотезу, основную и защитную метрики, сегменты, размер выборки и длительность, сплит и окна, метод анализа, правило решения.
-3. Переносит решения в `experiment.json`: `n_users`, `t0`, `history_days`, `enroll_days`, `treatment_share`, `assignment_rule`, `primary_window_hours`, `guardrail_window_days`, `audience_platforms`. Сейчас платформа поддерживает `assignment_rule: "hash_user_id"`.
+3. Переносит решения в `experiment.json`: `n_users`, `t0`, `history_days`, `enroll_days`, `treatment_share`, `assignment_rule`, `eligible_threshold_rub`, `mde_pp`, `primary_window_hours`, `guardrail_window_days`, `audience_platforms`. Сейчас платформа поддерживает `assignment_rule: "hash_user_id"`.
 4. Запускает `make experiment` (или просит агента исполнить платформенную часть по дизайну) и дальше ведёт анализ в `sql/` и `analysis/`.
 
 Схема таблиц эксперимента, поля событий и устройство генератора — в [`../generator/SPEC.md`](../generator/SPEC.md). Истинные параметры мира и эффекты в документации не раскрываются до `unseal`.

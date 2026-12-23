@@ -1,8 +1,9 @@
 """Analyst-owned experiment design loaded from ``experiment.json``.
 
 The platform takes these decisions as input instead of hard-coding them in the
-generator: population size, timeline, audience, split, assignment rule and the
-outcome windows used to build sealed potential outcomes.
+generator: population size, timeline, audience, split, assignment rule,
+product threshold, MDE and the outcome windows used to build sealed potential
+outcomes.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ class ExperimentDesign:
     assignment_rule: str
     primary_window_hours: float
     guardrail_window_days: float
+    eligible_threshold_rub: float
+    mde_pp: float
     audience_platforms: tuple[str, ...] = ALLOWED_PLATFORMS
 
     @property
@@ -62,6 +65,8 @@ def parse_design(data: dict[str, Any]) -> ExperimentDesign:
     assignment_rule = _require(data, "assignment_rule")
     primary_window_hours = _require(data, "primary_window_hours")
     guardrail_window_days = _require(data, "guardrail_window_days")
+    eligible_threshold_rub = _require(data, "eligible_threshold_rub")
+    mde_pp = _require(data, "mde_pp")
     audience = data.get("audience_platforms")
     if audience is None:
         raise ValueError("experiment design is missing required field: 'audience_platforms'")
@@ -84,6 +89,10 @@ def parse_design(data: dict[str, Any]) -> ExperimentDesign:
         raise ValueError("primary_window_hours must be positive")
     if not isinstance(guardrail_window_days, (int, float)) or float(guardrail_window_days) <= 0:
         raise ValueError("guardrail_window_days must be positive")
+    if not isinstance(eligible_threshold_rub, (int, float)) or float(eligible_threshold_rub) <= 0:
+        raise ValueError("eligible_threshold_rub must be a positive number")
+    if not isinstance(mde_pp, (int, float)) or float(mde_pp) <= 0:
+        raise ValueError("mde_pp must be a positive number")
     if not isinstance(audience, list) or not audience:
         raise ValueError("audience_platforms must be a non-empty list")
     unknown = set(audience) - set(ALLOWED_PLATFORMS)
@@ -99,6 +108,8 @@ def parse_design(data: dict[str, Any]) -> ExperimentDesign:
         assignment_rule=assignment_rule,
         primary_window_hours=float(primary_window_hours),
         guardrail_window_days=float(guardrail_window_days),
+        eligible_threshold_rub=float(eligible_threshold_rub),
+        mde_pp=float(mde_pp),
         audience_platforms=tuple(dict.fromkeys(audience)),
     )
 

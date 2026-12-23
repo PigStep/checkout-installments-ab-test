@@ -58,6 +58,8 @@ def _write_seal_doc(
             f"`enroll_days={design['enroll_days']}`, "
             f"`treatment_share={design['treatment_share']}`, "
             f"`assignment_rule={design['assignment_rule']}`, "
+            f"`eligible_threshold_rub={design['eligible_threshold_rub']}`, "
+            f"`mde_pp={design['mde_pp']}`, "
             f"`primary_window_hours={design['primary_window_hours']}`, "
             f"`guardrail_window_days={design['guardrail_window_days']}`, "
             f"`audience_platforms={design['audience_platforms']}`.",

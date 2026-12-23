@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from generator.config import WorldParams
 from generator.design import load_design, parse_design
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +25,20 @@ def test_design_rejects_missing_fields():
     raw["n_users"] = None
     with pytest.raises(ValueError, match="n_users"):
         parse_design(raw)
+
+    for field in ("eligible_threshold_rub", "mde_pp"):
+        raw = json.loads((ROOT / "tests" / "fixtures" / "dev_design.json").read_text())
+        raw[field] = None
+        with pytest.raises(ValueError, match=field):
+            parse_design(raw)
+
+
+def test_threshold_is_design_input_not_hardcoded():
+    raw = json.loads((ROOT / "tests" / "fixtures" / "dev_design.json").read_text())
+    raw["eligible_threshold_rub"] = 5000.0
+    design = parse_design(raw)
+    assert design.eligible_threshold_rub == 5000.0
+    assert not hasattr(WorldParams(), "eligible_threshold")
 
 
 def test_design_rejects_unknown_rule_and_platform():

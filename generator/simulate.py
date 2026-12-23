@@ -147,7 +147,12 @@ def _simulate(
             np.log(params.cart_median), params.cart_sigma, size=m
         )
     )
-    eligible = cart >= params.eligible_threshold
+    baseline_high = cart >= params.baseline_cart_split
+    eligible = (
+        cart >= design.eligible_threshold_rub
+        if design is not None
+        else np.zeros(m, dtype=bool)
+    )
     is_bot_open = is_bot[open_user]
 
     # --- assignment ----------------------------------------------------------
@@ -192,9 +197,9 @@ def _simulate(
     novelty = np.where(week_idx <= 0, params.week1_multiplier, params.week2_multiplier)
 
     s_c = np.where(
-        eligible,
-        params.success_given_attempt_eligible,
-        params.success_given_attempt_other,
+        baseline_high,
+        params.success_given_attempt_high_cart,
+        params.success_given_attempt_low_cart,
     )
     propensity_scale = np.minimum(1.0, propensity[open_user] / prop_mean)
     s_c_user = np.minimum(1.0, s_c * propensity_scale)

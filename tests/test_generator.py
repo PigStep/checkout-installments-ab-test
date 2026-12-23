@@ -67,7 +67,7 @@ def realized_user_outcomes(world) -> pd.DataFrame:
     )
 
     any_paid = paid.groupby("user_id").size() > 0
-    eligible_paid = paid[paid.cart_value >= WORLD.eligible_threshold]
+    eligible_paid = paid[paid.cart_value >= DESIGN.eligible_threshold_rub]
     elig = eligible_paid.groupby("user_id").size() > 0
     elig_cancel = eligible_paid[eligible_paid.cancelled_guardrail].groupby("user_id").size() > 0
     any_cancel = paid[paid.cancelled_guardrail].groupby("user_id").size() > 0
@@ -163,11 +163,11 @@ def test_cart_and_treatment_mechanics(world):
     expected_eligible = 1 - 0.5 * (
         1
         + math.erf(
-            math.log(WORLD.eligible_threshold / WORLD.cart_median)
+            math.log(DESIGN.eligible_threshold_rub / WORLD.cart_median)
             / (WORLD.cart_sigma * math.sqrt(2))
         )
     )
-    assert abs((opens.cart_value >= WORLD.eligible_threshold).mean() - expected_eligible) < 0.02
+    assert abs((opens.cart_value >= DESIGN.eligible_threshold_rub).mean() - expected_eligible) < 0.02
     assert abs(opens.cart_value.median() - WORLD.cart_median) / WORLD.cart_median < 0.05
     log_sd = np.log(opens.cart_value).std()
     assert abs(log_sd - WORLD.cart_sigma) < 0.03
@@ -179,7 +179,7 @@ def test_cart_and_treatment_mechanics(world):
     succ["open_ts"] = succ.order_id.map(opens.set_index("order_id").ts)
     succ["assigned_at"] = succ.user_id.map(world.assignment.set_index("user_id").assigned_at)
     succ["arm"] = succ.user_id.map(asg)
-    eligible = succ.cart_open >= WORLD.eligible_threshold
+    eligible = succ.cart_open >= DESIGN.eligible_threshold_rub
     after = succ.open_ts >= succ.assigned_at
     in_exp = eligible & after & (succ.arm == "treatment")
     assert in_exp.sum() > 100

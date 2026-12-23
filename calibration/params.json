@@ -11,8 +11,7 @@
     },
     "absolute_currency": {
       "cart_median_rub": 2700.0,
-      "eligible_threshold_rub": 3000.0,
-      "reason": "Olist is in BRL; only the shape of the distribution is transferred, absolute sums are conventionally mapped to RUB."
+      "reason": "Olist is in BRL; only the shape of the distribution is transferred, absolute sums are conventionally mapped to RUB. The installment threshold is chosen by the analyst in experiment.json."
     },
     "product_parameters": {
       "installment_plan_payments": 4

@@ -38,12 +38,14 @@ class WorldParams:
     # Cart value, RUB.
     cart_median: float = 2700.0
     cart_sigma: float = 0.81  # lognormal sigma, calibrated on Olist order totals
-    eligible_threshold: float = 3000.0
+    # Hidden baseline split: how cart value relates to payment behaviour.
+    # It is independent of the product threshold chosen in experiment.json.
+    baseline_cart_split: float = 3000.0
 
     # Funnel.
     attempt_prob: float = 0.80
-    success_given_attempt_eligible: float = 0.50
-    success_given_attempt_other: float = 0.3125
+    success_given_attempt_high_cart: float = 0.50
+    success_given_attempt_low_cart: float = 0.3125
     late_pay_prob: float = 0.06  # payment 25-36h after open
 
     # Treatment effects.

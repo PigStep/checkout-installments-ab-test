@@ -5,6 +5,8 @@
   "enroll_days": 14,
   "treatment_share": 0.5,
   "assignment_rule": "hash_user_id",
+  "eligible_threshold_rub": 3000.0,
+  "mde_pp": 1.5,
   "primary_window_hours": 24,
   "guardrail_window_days": 7,
   "audience_platforms": ["ios", "android", "web"]
