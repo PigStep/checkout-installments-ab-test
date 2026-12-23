@@ -4,10 +4,12 @@
 --   data_dir            — directory with raw parquet files
 --   t0                  — experiment start (TIMESTAMP)
 --   enroll_end          — end of the enrollment window (TIMESTAMP)
---   eligible_threshold  — installment threshold in RUB (DOUBLE)
+--   eligible_threshold  — installment threshold in RUB (DOUBLE, NULL if not chosen yet)
 --
 -- Keeping the paths and calendar in variables makes the same views usable
 -- from the repo root, from analysis/, and from a test run with another data dir.
+-- The history slice has no assignment.parquet, so these base views do not
+-- depend on experiment assignments.
 
 CREATE OR REPLACE VIEW raw_events AS
 SELECT * FROM read_parquet(getvariable('data_dir') || '/events.parquet');
@@ -15,24 +17,17 @@ SELECT * FROM read_parquet(getvariable('data_dir') || '/events.parquet');
 CREATE OR REPLACE VIEW raw_users AS
 SELECT * FROM read_parquet(getvariable('data_dir') || '/users.parquet');
 
-CREATE OR REPLACE VIEW raw_assignment AS
-SELECT * FROM read_parquet(getvariable('data_dir') || '/assignment.parquet');
-
 CREATE OR REPLACE VIEW raw_traffic_quality AS
 SELECT * FROM read_parquet(getvariable('data_dir') || '/traffic_quality.parquet');
 
--- Users with platform, bot flag and arm in one place.
--- Users who never opened a checkout in the enrollment window have arm = NULL.
+-- Users with platform and bot flag in one place.
 CREATE OR REPLACE VIEW users_enriched AS
 SELECT
     u.user_id,
     u.platform,
-    coalesce(t.is_suspected_bot, false) AS is_suspected_bot,
-    a.arm,
-    a.assigned_at
+    coalesce(t.is_suspected_bot, false) AS is_suspected_bot
 FROM raw_users AS u
-LEFT JOIN raw_traffic_quality AS t USING (user_id)
-LEFT JOIN raw_assignment AS a USING (user_id);
+LEFT JOIN raw_traffic_quality AS t USING (user_id);
 
 -- One row per order (= one row per checkout_open).
 -- payment_success is deduplicated by order_id: the log contains ~0.8% duplicate
