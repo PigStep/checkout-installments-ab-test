@@ -1,4 +1,4 @@
-.PHONY: sync data data-test calibration test clean-data
+.PHONY: sync data data-test calibration test clean-data eda
 
 sync:
 	uv sync
@@ -17,3 +17,6 @@ test:
 
 clean-data:
 	rm -rf data data_test
+
+eda:
+	uv run jupyter nbconvert --to notebook --execute --inplace analysis/00_eda.ipynb
