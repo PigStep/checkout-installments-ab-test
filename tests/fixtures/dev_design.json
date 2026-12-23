@@ -1,0 +1,11 @@
+{
+  "n_users": 20000,
+  "t0": "2026-01-12",
+  "history_days": 30,
+  "enroll_days": 14,
+  "treatment_share": 0.5,
+  "assignment_rule": "hash_user_id",
+  "primary_window_hours": 24,
+  "guardrail_window_days": 7,
+  "audience_platforms": ["ios", "android", "web"]
+}

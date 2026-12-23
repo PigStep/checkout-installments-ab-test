@@ -6,6 +6,7 @@ and the ATE live in ``ground_truth/`` and stay sealed until the analysis is
 committed.
 """
 
-from .config import Params
+from .config import WorldParams
+from .design import ExperimentDesign
 
-__all__ = ["Params"]
+__all__ = ["WorldParams", "ExperimentDesign"]

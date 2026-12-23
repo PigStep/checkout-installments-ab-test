@@ -30,25 +30,12 @@ PARAMS_PATH = ROOT / "params.json"
 PAYMENTS_FILE = "olist_order_payments_dataset.csv"
 ORDERS_FILE = "olist_orders_dataset.csv"
 
-# Assumed by the experiment design rather than estimated from Olist.
+# Product conditions and assumptions not estimated from Olist.
 DESIGN_ASSUMPTIONS = {
     "cart_median_rub": 2700.0,
     "eligible_threshold_rub": 3000.0,
     "installment_plan_payments": 4,
     "cancel_prob_control": 0.05,
-    "cancel_uplift_eligible_treated": 0.015,
-    "rel_uplift_eligible": 0.12,
-    "rel_uplift_amount": 0.06,
-    "week1_novelty_multiplier": 1.4,
-    "week2_novelty_multiplier": 0.9,
-    "ios_share": 0.30,
-    "android_share": 0.45,
-    "ios_treat_prob": 0.54,
-    "bot_user_share": 0.01,
-    "duplicate_success_share": 0.008,
-    "base_eligible_payment_rate_24h": 0.40,
-    "base_other_payment_rate_24h": 0.25,
-    "attempt_prob": 0.80,
 }
 
 
@@ -144,20 +131,17 @@ def build_params(aggregates: dict) -> dict:
             "installment_takeup_eligible_treated": takeup,
         },
         "not_calibrated": {
-            "cancellation": {
+            "cancellation_baseline": {
                 "cancel_prob_control": DESIGN_ASSUMPTIONS["cancel_prob_control"],
-                "cancel_uplift_eligible_treated": DESIGN_ASSUMPTIONS["cancel_uplift_eligible_treated"],
-                "reason": "Olist canceled share is ~0.6%, there are no returns; 5% is an industry assumption.",
+                "reason": "Olist canceled share is ~0.6%, there are no returns; 5% baseline is an industry assumption.",
             },
             "absolute_currency": {
                 "cart_median_rub": DESIGN_ASSUMPTIONS["cart_median_rub"],
                 "eligible_threshold_rub": DESIGN_ASSUMPTIONS["eligible_threshold_rub"],
                 "reason": "Olist is in BRL; only the shape of the distribution is transferred, absolute sums are conventionally mapped to RUB.",
             },
-            "other_design_parameters": {
-                k: v
-                for k, v in DESIGN_ASSUMPTIONS.items()
-                if k not in {"cancel_prob_control", "cancel_uplift_eligible_treated", "cart_median_rub", "eligible_threshold_rub"}
+            "product_parameters": {
+                "installment_plan_payments": DESIGN_ASSUMPTIONS["installment_plan_payments"],
             },
         },
         "olist_reference": {

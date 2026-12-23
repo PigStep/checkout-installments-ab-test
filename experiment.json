@@ -1,0 +1,11 @@
+{
+  "n_users": null,
+  "t0": null,
+  "history_days": null,
+  "enroll_days": null,
+  "treatment_share": null,
+  "assignment_rule": null,
+  "primary_window_hours": null,
+  "guardrail_window_days": null,
+  "audience_platforms": null
+}

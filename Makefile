@@ -1,13 +1,18 @@
-.PHONY: sync data data-test calibration test clean-data eda
+.PHONY: sync history experiment data data-test calibration test clean-data eda
 
 sync:
 	uv sync
 
-data:
-	uv run python -m generator.run
+history:
+	uv run python -m generator.run history
+
+experiment:
+	uv run python -m generator.run experiment --design experiment.json
+
+data: experiment
 
 data-test:
-	uv run python -m generator.run --users 20000 --seed 7 --data-dir data_test --truth-dir data_test/ground_truth
+	uv run python -m generator.run experiment --design tests/fixtures/dev_design.json --seed 7 --data-dir data_test --truth-dir data_test/ground_truth --seal-doc ""
 
 calibration:
 	uv run python -m calibration.olist

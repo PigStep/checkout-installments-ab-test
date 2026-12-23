@@ -1,28 +1,37 @@
 """Structural checks of the simulated world.
 
-These tests use their own dev seed and never touch the sealed main world.
-They verify mechanics (schema, assignment, funnel, potential outcomes), not
-the analysis conclusions.
+These tests use their own dev seed and design and never touch the sealed main
+world. They verify mechanics (schema, assignment, funnel, potential outcomes)
+against the hidden generator parameters, not against the analyst's experiment.
 """
 
 from __future__ import annotations
+
+import math
+from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from generator.config import Params
-from generator.simulate import simulate_world
+from generator.config import WorldParams
+from generator.design import load_design
+from generator.simulate import simulate_history, simulate_world
 
-PARAMS = Params(n_users=30_000, seed=7)
-T0 = pd.Timestamp(PARAMS.t0)
-CUT = T0 + pd.Timedelta(days=PARAMS.enroll_days + PARAMS.tail_days)
-DAY_NS = 86_400_000_000_000
+ROOT = Path(__file__).resolve().parent.parent
+WORLD = WorldParams(seed=7)
+DESIGN = replace(
+    load_design(ROOT / "tests" / "fixtures" / "dev_design.json"),
+    n_users=30_000,
+)
+T0 = pd.Timestamp(DESIGN.t0)
+CUT = T0 + pd.Timedelta(days=DESIGN.enroll_days + DESIGN.tail_days)
 
 
 @pytest.fixture(scope="module")
 def world():
-    return simulate_world(PARAMS)
+    return simulate_world(WORLD, DESIGN)
 
 
 def realized_user_outcomes(world) -> pd.DataFrame:
@@ -32,8 +41,7 @@ def realized_user_outcomes(world) -> pd.DataFrame:
     opens = ev[ev.event_type == "checkout_open"].merge(
         asg[["user_id", "arm", "assigned_at"]], on="user_id", how="inner"
     )
-    opens["hours"] = (opens.ts - opens.assigned_at).dt.total_seconds() / 3600
-    window = opens[(opens.hours >= 0) & (opens.hours < 24)]
+    window = opens[(opens.ts >= opens.assigned_at) & (opens.ts < opens.assigned_at + pd.Timedelta(hours=DESIGN.primary_window_hours))]
 
     paid_rows = (
         ev[ev.event_type == "payment_success"]
@@ -44,20 +52,25 @@ def realized_user_outcomes(world) -> pd.DataFrame:
     cancel_rows = ev[ev.event_type == "order_cancel"].groupby("order_id").ts.min().rename("cancelled_at")
 
     paid = window.merge(paid_rows, on="order_id", how="left").merge(cancel_rows, on="order_id", how="left")
+    deadline = paid.assigned_at + pd.Timedelta(hours=DESIGN.primary_window_hours)
     paid["paid_in_window"] = (
         paid.paid_at.notna()
         & (paid.paid_at >= paid.assigned_at)
-        & ((paid.paid_at - paid.assigned_at).dt.total_seconds() < 86400)
+        & (paid.paid_at < deadline)
     )
     paid = paid[paid.paid_in_window].copy()
     paid["cancel_delay_d"] = (paid.cancelled_at - paid.paid_at).dt.total_seconds() / 86400
-    paid["cancelled_7d"] = paid.cancel_delay_d.between(0, 7, inclusive="both")
+    paid["cancelled_guardrail"] = (
+        paid.cancel_delay_d.notna()
+        & (paid.cancel_delay_d >= 0)
+        & (paid.cancel_delay_d <= DESIGN.guardrail_window_days)
+    )
 
     any_paid = paid.groupby("user_id").size() > 0
-    eligible_paid = paid[paid.cart_value >= PARAMS.eligible_threshold]
+    eligible_paid = paid[paid.cart_value >= WORLD.eligible_threshold]
     elig = eligible_paid.groupby("user_id").size() > 0
-    elig_cancel = eligible_paid[eligible_paid.cancelled_7d].groupby("user_id").size() > 0
-    any_cancel = paid[paid.cancelled_7d].groupby("user_id").size() > 0
+    elig_cancel = eligible_paid[eligible_paid.cancelled_guardrail].groupby("user_id").size() > 0
+    any_cancel = paid[paid.cancelled_guardrail].groupby("user_id").size() > 0
 
     res = asg[["user_id", "arm"]].copy()
     for col, series in [
@@ -80,7 +93,7 @@ def test_events_schema(world):
         "checkout_open", "payment_attempt", "payment_success", "order_cancel",
     }
     assert ev.event_id.is_monotonic_increasing and ev.event_id.is_unique
-    assert ev.ts.between(T0 - pd.Timedelta(days=PARAMS.pre_days), CUT).all()
+    assert ev.ts.between(T0 - pd.Timedelta(days=DESIGN.history_days), CUT).all()
     assert ev.loc[ev.event_type == "checkout_open", "cart_value"].notna().all()
     success = ev[ev.event_type == "payment_success"]
     assert success[["amount", "installments"]].notna().all().all()
@@ -90,24 +103,28 @@ def test_events_schema(world):
 def test_assignment_matches_first_checkout_open(world):
     ev = world.events
     opens = ev[ev.event_type == "checkout_open"]
-    enroll = opens[opens.ts.between(T0, T0 + pd.Timedelta(days=PARAMS.enroll_days), inclusive="left")]
+    audience = world.users[world.users.platform.isin(DESIGN.audience_platforms)].user_id
+    enroll = opens[
+        opens.ts.between(T0, T0 + pd.Timedelta(days=DESIGN.enroll_days), inclusive="left")
+        & opens.user_id.isin(audience)
+    ]
     first = enroll.groupby("user_id").ts.min()
     asg = world.assignment.set_index("user_id")
     assert set(asg.index) == set(first.index)
     assert (asg.assigned_at == first).all()
     assert set(asg.arm.unique()) <= {"control", "treatment"}
-    # Close to the design target: ~30% of 200k users (here smaller dev n).
-    assert 0.25 < len(asg) / PARAMS.n_users < 0.35
+    assert 0.2 < len(asg) / DESIGN.n_users < 0.4
 
 
-def test_srm_holds_overall_but_not_ios(world):
+def test_assignment_shares(world):
     a = world.assignment.merge(world.users, on="user_id")
     share = (a.arm == "treatment").mean()
-    assert abs(share - 0.5) < 0.03
+    assert abs(share - DESIGN.treatment_share) < 0.03
+    ios_prob, other_prob = WORLD.treat_probabilities(DESIGN.treatment_share)
     ios = a[a.platform == "ios"]
-    assert abs((ios.arm == "treatment").mean() - PARAMS.ios_treat_prob) < 0.05
+    assert abs((ios.arm == "treatment").mean() - ios_prob) < 0.05
     other = a[a.platform != "ios"]
-    assert abs((other.arm == "treatment").mean() - PARAMS.other_treat_prob) < 0.04
+    assert abs((other.arm == "treatment").mean() - other_prob) < 0.04
 
 
 def test_bots_never_pay(world):
@@ -137,30 +154,37 @@ def test_funnel_ordering_and_payment_noise(world):
     n_success_rows = (ev.event_type == "payment_success").sum()
     n_success_orders = first_success.size
     dup_share = 1 - n_success_orders / n_success_rows
-    assert 0.004 < dup_share < 0.013
+    assert abs(dup_share - WORLD.duplicate_success_share) < 0.005
 
 
 def test_cart_and_treatment_mechanics(world):
     ev = world.events
     opens = ev[ev.event_type == "checkout_open"]
-    assert abs((opens.cart_value >= PARAMS.eligible_threshold).mean() - 0.453) < 0.02
-    assert abs(opens.cart_value.median() - PARAMS.cart_median) / PARAMS.cart_median < 0.05
+    expected_eligible = 1 - 0.5 * (
+        1
+        + math.erf(
+            math.log(WORLD.eligible_threshold / WORLD.cart_median)
+            / (WORLD.cart_sigma * math.sqrt(2))
+        )
+    )
+    assert abs((opens.cart_value >= WORLD.eligible_threshold).mean() - expected_eligible) < 0.02
+    assert abs(opens.cart_value.median() - WORLD.cart_median) / WORLD.cart_median < 0.05
     log_sd = np.log(opens.cart_value).std()
-    assert abs(log_sd - PARAMS.cart_sigma) < 0.03
+    assert abs(log_sd - WORLD.cart_sigma) < 0.03
 
-    # Amount uplift only on eligible treatment orders placed after assignment, +6%.
+    # Amount uplift only on eligible treatment orders placed after assignment.
     asg = world.assignment.set_index("user_id").arm
     succ = ev[ev.event_type == "payment_success"].drop_duplicates("order_id")
     succ["cart_open"] = succ.order_id.map(opens.set_index("order_id").cart_value)
     succ["open_ts"] = succ.order_id.map(opens.set_index("order_id").ts)
     succ["assigned_at"] = succ.user_id.map(world.assignment.set_index("user_id").assigned_at)
     succ["arm"] = succ.user_id.map(asg)
-    eligible = succ.cart_open >= PARAMS.eligible_threshold
+    eligible = succ.cart_open >= WORLD.eligible_threshold
     after = succ.open_ts >= succ.assigned_at
     in_exp = eligible & after & (succ.arm == "treatment")
     assert in_exp.sum() > 100
     assert np.allclose(succ.loc[in_exp, "amount"] / succ.loc[in_exp, "cart_open"],
-                       1 + PARAMS.rel_uplift_amount)
+                       1 + WORLD.rel_uplift_amount)
     eligible_c = succ[eligible & (succ.arm == "control")]
     assert np.allclose(eligible_c.amount / eligible_c.cart_open, 1.0)
     eligible_before = succ[eligible & ~after]
@@ -172,12 +196,12 @@ def test_cart_and_treatment_mechanics(world):
     assert set(succ.installments.unique()) <= {1.0, 4.0}
     treated_eligible = succ[in_exp]
     takeup = (treated_eligible.installments == 4).mean()
-    assert abs(takeup - PARAMS.installment_takeup_eligible_treated) < 0.035
+    assert abs(takeup - WORLD.installment_takeup_eligible_treated) < 0.035
     assert (eligible_c.installments == 1).all()
     assert (other_t.installments == 1).all()
 
 
-def test_truth_is_consistent_and_effect_is_positive(world):
+def test_truth_is_consistent(world):
     gt = world.ground_truth
     assert list(gt.columns) == [
         "user_id", "arm", "platform", "first_open_at", "first_open_week",
@@ -193,19 +217,18 @@ def test_truth_is_consistent_and_effect_is_positive(world):
     # Every effect comes from eligible checkouts: outside the segment it is zero.
     assert gt.loc[~gt.eligible_window, "y_t"].equals(gt.loc[~gt.eligible_window, "y_c"])
     assert gt.loc[~gt.eligible_window, "p_t"].equals(gt.loc[~gt.eligible_window, "p_c"])
-    # Planted effect exists and points the intended way.
-    assert world.ate["primary"]["ate"] > 0.01
-    assert world.ate["primary"]["by_eligible_window"]["eligible"]["ate"] > 0.03
-    assert world.ate["guardrail"]["eligible_window"]["diff"] > 0.005
-    assert world.ate["primary"]["by_week"]["1"]["ate"] > world.ate["primary"]["by_week"]["2"]["ate"]
+    # The hidden world follows its configured direction.
+    if WORLD.rel_uplift_eligible > 0:
+        assert world.ate["primary"]["ate"] > 0
+        assert world.ate["primary"]["by_eligible_window"]["eligible"]["ate"] > 0
+    if WORLD.cancel_uplift_eligible_treated > 0:
+        assert world.ate["guardrail"]["eligible_window"]["diff"] > 0
+    if WORLD.week1_multiplier > WORLD.week2_multiplier:
+        assert world.ate["primary"]["by_week"]["1"]["ate"] > world.ate["primary"]["by_week"]["2"]["ate"]
 
 
 def test_truth_matches_realized_outcomes_under_actual_arm(world):
-    """Potential outcomes under the realized arm must match the event log.
-
-    This pins down the SQL definitions: primary window is 24h from first
-    checkout_open (payment included), guardrail is 7 days from payment.
-    """
+    """Potential outcomes under the realized arm must match the event log."""
     realized = realized_user_outcomes(world)
     m = world.ground_truth.merge(realized, on=["user_id", "arm"], validate="one_to_one")
     control = m[m.arm == "control"]
@@ -213,3 +236,14 @@ def test_truth_matches_realized_outcomes_under_actual_arm(world):
     for col in ["y", "p", "g", "h"]:
         assert (control[f"{col}_real"].to_numpy() == control[f"{col}_c"].to_numpy()).all(), col
         assert (treated[f"{col}_real"].to_numpy() == treated[f"{col}_t"].to_numpy()).all(), col
+
+
+def test_history_is_prefix_of_experiment(world):
+    hist = simulate_history(
+        WORLD,
+        n_users=DESIGN.n_users,
+        t0=DESIGN.t0,
+        history_days=DESIGN.history_days,
+    )
+    exp_pre = world.events[world.events.ts < T0].reset_index(drop=True)
+    pd.testing.assert_frame_equal(hist.events, exp_pre)

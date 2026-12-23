@@ -1,7 +1,11 @@
-"""Parameters of the simulated world.
+"""Hidden mechanics of the simulated world.
 
-All probabilities and sizes are in one place so that ``generator/SPEC.md`` and
-the code cannot drift apart.
+These parameters describe how the black-box platform behaves. They are not
+experiment design: sample size, timeline, split, assignment rule and outcome
+windows come from the analyst's ``experiment.json`` (see ``generator/design.py``).
+
+True behavioural parameters stay inside the generator until the ``unseal``
+commit; public docs and manifests do not expose them.
 """
 
 from __future__ import annotations
@@ -10,15 +14,8 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class Params:
+class WorldParams:
     seed: int = 20260112
-    n_users: int = 200_000
-    t0: str = "2026-01-12"  # Monday, experiment start, UTC midnight
-
-    # Timeline, in days relative to t0.
-    pre_days: int = 30  # history before the experiment (CUPED, new/old users)
-    enroll_days: int = 14  # assignment window [0, 14)
-    tail_days: int = 9  # events generated up to t0 + 23d (last payment + 7d)
 
     # Platform mix.
     ios_share: float = 0.30
@@ -29,14 +26,12 @@ class Params:
     bot_sessions_per_day: float = 0.475
     bot_checkout_reach: float = 0.60
 
-    # Activity of normal users: sessions per day ~ Gamma(k, theta), heavy tail
-    # (top 5% of users make ~40% of sessions).
+    # Activity of normal users: sessions per day ~ Gamma(k, theta), heavy tail.
     activity_shape: float = 0.25
     activity_scale: float = 0.62
     checkout_reach: float = 0.35  # P(session reaches checkout_open)
 
     # Hidden user-level propensity to complete a payment after an attempt.
-    # Beta(2, 2): mean 0.5, spreads repeat purchase behaviour across users.
     propensity_alpha: float = 2.0
     propensity_beta: float = 2.0
 
@@ -49,42 +44,47 @@ class Params:
     attempt_prob: float = 0.80
     success_given_attempt_eligible: float = 0.50
     success_given_attempt_other: float = 0.3125
-    late_pay_prob: float = 0.06  # payment 25-36h after open, no treatment effect
+    late_pay_prob: float = 0.06  # payment 25-36h after open
 
-    # Treatment effect.
-    rel_uplift_eligible: float = 0.12  # relative uplift of payment probability
-    week1_multiplier: float = 1.4  # novelty in calendar week 1
-    week2_multiplier: float = 0.9  # and from week 2 on
-    rel_uplift_amount: float = 0.06  # +6% to the paid amount, eligible treated
+    # Treatment effects.
+    rel_uplift_eligible: float = 0.12
+    week1_multiplier: float = 1.4
+    week2_multiplier: float = 0.9
+    rel_uplift_amount: float = 0.06
 
-    # Assignment. The global split is held at 50/50 by construction, but inside
-    # iOS the hash threshold is shifted: 54/46. Overall SRM check passes, the
-    # iOS segment check does not.
-    global_treat_share: float = 0.50
-    ios_treat_prob: float = 0.54
+    # Assignment anomaly: iOS gets a higher treatment probability than the
+    # global target; the remaining platforms compensate so the overall split
+    # still matches the design target.
+    ios_treat_shift: float = 0.04
 
-    # Installment plan take-up among eligible treated paid orders, calibrated on
+    # Installment take-up among eligible treated paid orders, calibrated on
     # the Olist share of orders paid in >1 installment. The product itself is
-    # fixed at 4 payments, so the generator records 4 installments when chosen.
+    # fixed at 4 payments.
     installment_takeup_eligible_treated: float = 0.515
 
-    # Guardrail: cancellation within 7 days of payment.
+    # Guardrail: cancellation within the guardrail window after payment.
     cancel_prob: float = 0.05
-    cancel_uplift_eligible_treated: float = 0.015  # 5.0% -> 6.5%
+    cancel_uplift_eligible_treated: float = 0.015
 
     # Logging noise.
     duplicate_success_share: float = 0.008
 
-    @property
-    def total_days(self) -> int:
-        return self.pre_days + self.enroll_days + self.tail_days
+    def treat_probabilities(self, treatment_share: float) -> tuple[float, float]:
+        """Return (iOS treatment probability, probability for other platforms).
 
-    @property
-    def other_treat_prob(self) -> float:
-        """Treatment probability for non-iOS users that keeps the global split 50/50."""
-        return (self.global_treat_share - self.ios_treat_prob * self.ios_share) / (
-            1.0 - self.ios_share
-        )
+        The other-platform probability compensates iOS so that the expected
+        global share equals ``treatment_share``.
+        """
+        ios_prob = treatment_share + self.ios_treat_shift
+        other_prob = (
+            treatment_share - ios_prob * self.ios_share
+        ) / (1.0 - self.ios_share)
+        if not (0.0 <= ios_prob <= 1.0 and 0.0 <= other_prob <= 1.0):
+            raise ValueError(
+                "treatment_share is incompatible with the platform mix "
+                f"(ios={ios_prob:.3f}, other={other_prob:.3f})"
+            )
+        return ios_prob, other_prob
 
 
 # Session time-of-day profile (24 hours, mean-normalised at use).
