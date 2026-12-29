@@ -1,4 +1,4 @@
-.PHONY: sync history experiment data data-test calibration test clean-data eda
+.PHONY: sync history experiment data data-test calibration test clean-data eda economics
 
 sync:
 	uv sync
@@ -25,3 +25,6 @@ clean-data:
 
 eda:
 	uv run jupyter nbconvert --to notebook --execute --inplace analysis/00_eda.ipynb
+
+economics:
+	uv run jupyter nbconvert --to notebook --execute --inplace analysis/01_unit_economics.ipynb
